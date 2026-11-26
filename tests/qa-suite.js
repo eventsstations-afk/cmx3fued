@@ -106,48 +106,63 @@ async function runAllTests() {
   assert.strictEqual(bankReport.fastMoneyCount, 30);
   console.log('  ✅ [1–4] 70 Classic / 100 Deluxe / 150 Ultimate unique rounds across all 15 Christmas categories, exact 100 pts');
 
-  // Frontend Integrity & Static Privacy Audit
-  const publicDir = path.join(__dirname, '..', 'public');
-  const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-  const clientJsRel = ['js/app.js', 'js/api.js', 'js/audio.js', 'js/scene3d.js', 'js/ui-main.js', 'js/ui-fastmoney.js', 'js/ui-studio.js'];
-  const clientSources = clientJsRel.map((f) => ({ f, src: fs.readFileSync(path.join(publicDir, f), 'utf8') }));
-  const combinedDomCorpus = indexHtml + '\n' + clientSources.map((x) => x.src).join('\n');
+  // Frontend Integrity & Static Privacy Audit (Unified React src/ + dist/)
+  const rootDir = path.join(__dirname, '..');
+  const srcDir = path.join(rootDir, 'src');
+  const distDir = path.join(rootDir, 'dist');
+  const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('id="root"'), 'index.html must mount React #root');
 
-  let idChecks = 0;
+  const reactRelFiles = [
+    'main.jsx',
+    'App.jsx',
+    'services/api.js',
+    'services/audio.js',
+    'services/stage3dEngine.js',
+    'components/Stage3D.jsx',
+    'components/TopBar.jsx',
+    'components/HomeView.jsx',
+    'components/MainBoardView.jsx',
+    'components/FastMoneyView.jsx',
+    'components/WinnerView.jsx',
+    'components/GameStudioView.jsx',
+    'components/Modals.jsx'
+  ];
+  const clientSources = reactRelFiles.map((f) => ({ f, src: fs.readFileSync(path.join(srcDir, f), 'utf8') }));
+
   for (const { f, src } of clientSources) {
-    assert.ok(!src.includes('Open One Present Early'), `Leaked standard answer in ${f}`);
-    assert.ok(!src.includes('matchFastMoneyAnswer'), `Forbidden auto-matcher found in ${f}`);
-    for (const m of src.matchAll(/getElementById\(['"]([A-Za-z0-9_-]+)['"]\)/g)) {
-      idChecks++;
-      const pat = new RegExp(`id=["']${m[1]}["']`);
-      assert.ok(pat.test(combinedDomCorpus), `Missing DOM id #${m[1]} referenced in ${f}`);
-    }
-    for (const m of src.matchAll(/import\s+(?:\*\s+as\s+\w+|\{([^}]+)\})\s+from\s+['"]([^'"]+)['"]/g)) {
-      const relPath = m[2];
-      const target = path.resolve(publicDir, path.dirname(f), relPath);
-      assert.ok(fs.existsSync(target), `Broken ES import in ${f}: ${relPath}`);
-      if (m[1] && !relPath.includes('vendor')) {
-        const targetSrc = fs.readFileSync(target, 'utf8');
-        const names = m[1].split(',').map((s) => s.trim().split(/\s+as\s+/)[0]).filter(Boolean);
-        for (const sym of names) {
-          const expPat = new RegExp(`export\\s+(?:async\\s+)?(?:function|const|let|var|class)\\s+${sym}\\b`);
-          assert.ok(expPat.test(targetSrc), `Missing export "${sym}" in ${relPath}`);
-        }
-      }
+    assert.ok(!src.includes('Open One Present Early'), `Leaked standard answer in src/${f}`);
+    assert.ok(!src.includes('matchFastMoneyAnswer'), `Forbidden auto-matcher found in src/${f}`);
+    for (const m of src.matchAll(/import\s+[^'"]+from\s+['"](\.[^'"]+)['"]/g)) {
+      const target = path.resolve(srcDir, path.dirname(f), m[1]);
+      assert.ok(fs.existsSync(target), `Broken ES import in src/${f}: ${m[1]}`);
     }
   }
-  const fmClientSrc = fs.readFileSync(path.join(publicDir, 'js', 'ui-fastmoney.js'), 'utf8');
+
+  const fmClientSrc = fs.readFileSync(path.join(srcDir, 'components', 'FastMoneyView.jsx'), 'utf8');
   assert.ok(!fmClientSrc.includes('REVEAL ALL QUESTIONS'), 'Fast Money UI must NOT have live Reveal All');
   assert.ok(!fmClientSrc.includes('fmReveal'), 'Fast Money UI must NOT call live answer reveal');
-  // CRITICAL UPDATE CHECK: Main Board MUST NOT contain PRIVATE HOST ANSWER KEY or answer-key docks!
-  assert.ok(!indexHtml.includes('PRIVATE HOST ANSWER KEY'), 'Main Board HTML must NOT contain PRIVATE HOST ANSWER KEY');
-  assert.ok(!indexHtml.includes('hostAnswerKeyDock'), 'Main Board HTML must NOT contain hostAnswerKeyDock');
-  assert.ok(indexHtml.includes('data-studio-tab="pdf"'), 'Game Studio must have dedicated PDF Keys tab');
-  const mainJsSrc = fs.readFileSync(path.join(publicDir, 'js', 'ui-main.js'), 'utf8');
-  assert.ok(!mainJsSrc.includes('hostAnswers'), 'Main Board JS must NOT render hostAnswers');
-  const cssText = fs.readFileSync(path.join(publicDir, 'css', 'styles.css'), 'utf8');
+
+  const mainBoardSrc = fs.readFileSync(path.join(srcDir, 'components', 'MainBoardView.jsx'), 'utf8');
+  assert.ok(!mainBoardSrc.includes('PRIVATE HOST ANSWER KEY'), 'Main Board MUST NOT contain PRIVATE HOST ANSWER KEY');
+  assert.ok(!mainBoardSrc.includes('hostAnswerKeyDock'), 'Main Board MUST NOT contain hostAnswerKeyDock');
+  assert.ok(!mainBoardSrc.includes('hostAnswers'), 'Main Board MUST NOT render hostAnswers');
+
+  const studioSrc = fs.readFileSync(path.join(srcDir, 'components', 'GameStudioView.jsx'), 'utf8');
+  assert.ok(studioSrc.includes('PDF Keys') && studioSrc.includes('downloadAnswerKeyPdf'), 'Game Studio must have dedicated PDF Keys tab');
+
+  const cssText = fs.readFileSync(path.join(srcDir, 'styles', 'christmas-feud.css'), 'utf8');
   assert.strictEqual((cssText.match(/\{/g) || []).length, (cssText.match(/\}/g) || []).length, 'CSS brace mismatch');
-  console.log(`  ✅ [19–20] Frontend integrity: ${idChecks} DOM IDs, all ES imports/exports, zero Main Board answer-key sections & CSS braces verified`);
+
+  // Verify production dist bundle privacy & presence
+  assert.ok(fs.existsSync(path.join(distDir, 'index.html')), 'Missing built dist/index.html');
+  const distAssetsDir = path.join(distDir, 'assets');
+  const distJsFile = fs.readdirSync(distAssetsDir).find((n) => n.endsWith('.js'));
+  assert.ok(distJsFile, 'Missing built dist/assets/*.js bundle');
+  const distJs = fs.readFileSync(path.join(distAssetsDir, distJsFile), 'utf8');
+  assert.ok(!distJs.includes('PRIVATE HOST ANSWER KEY'), 'Built dist bundle must NOT include PRIVATE HOST ANSWER KEY');
+  assert.ok(!distJs.includes('Open One Present Early'), 'Built dist bundle must NOT leak answer bank');
+  console.log(`  ✅ [19–20] React frontend integrity: ${reactRelFiles.length} modules, all ES imports, zero Main Board/dist answer leaks & CSS braces verified`);
 
   // Test safe v1->v2 room migration before starting server
   fs.mkdirSync(TEST_DATA_DIR, { recursive: true });

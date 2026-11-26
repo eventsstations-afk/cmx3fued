@@ -29,11 +29,7 @@ const { generateStandardAnswerKeyPdf, generateFastMoneyAnswerKeyPdf } = require(
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-const REACT_DIST_DIR = path.resolve(__dirname, '..', 'react-app', 'dist');
-const USE_REACT_BUILD = process.env.USE_REACT_BUILD !== 'false' && fs.existsSync(path.join(REACT_DIST_DIR, 'index.html'));
-const PUBLIC_DIR = USE_REACT_BUILD
-  ? REACT_DIST_DIR
-  : path.resolve(__dirname, '..', 'public');
+const PUBLIC_DIR = path.resolve(__dirname, '..', 'dist');
 const ROOM_TTL_MS = 48 * 60 * 60 * 1000;
 
 const MIME_TYPES = {

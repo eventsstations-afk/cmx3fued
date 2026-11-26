@@ -1,5 +1,4 @@
 ﻿node_modules/
-react-app/node_modules/
 server/runtime-data/*.json
 server/runtime-data/*.tmp
 .env
