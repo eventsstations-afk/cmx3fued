@@ -9,7 +9,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const DATA_DIR = process.env.CFF_DATA_DIR || path.join(__dirname, 'runtime-data');
+const DATA_DIR =
+  process.env.CFF_DATA_DIR ||
+  (process.env.VERCEL ? path.join('/tmp', 'christmas-feud-data') : path.join(__dirname, 'runtime-data'));
 const ROOMS_FILE = path.join(DATA_DIR, 'rooms.json');
 
 function ensureDir() {
@@ -130,6 +132,10 @@ function saveRoomsNow(roomsMap) {
 }
 
 function scheduleSaveRooms(roomsMap) {
+  if (process.env.VERCEL) {
+    saveRoomsNow(roomsMap);
+    return;
+  }
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;

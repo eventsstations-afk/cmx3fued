@@ -80,6 +80,13 @@ function sendPdf(res, filename, buffer) {
 }
 
 function readJsonBody(req, maxBytes = 4 * 1024 * 1024) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'object' && req.body !== null) return Promise.resolve(req.body);
+    if (typeof req.body === 'string') {
+      try { return Promise.resolve(req.body.trim() ? JSON.parse(req.body) : {}); }
+      catch (_) { return Promise.reject(new Error('Invalid JSON request body.')); }
+    }
+  }
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -201,7 +208,7 @@ setInterval(() => {
   if (removed) scheduleSaveRooms(rooms);
 }, 30 * 60 * 1000).unref();
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = urlObj.pathname;
 
@@ -562,7 +569,8 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           locked: result.locked,
           phase: result.phase,
-          nextIndex: result.nextIndex
+          nextIndex: result.nextIndex,
+          snapshot: projectRoomForRole(room, isHost ? (isValidAdminRequest(room, req, urlObj) ? 'admin' : 'host') : participant.role, isHost ? null : participant)
         });
         return;
       }
@@ -844,7 +852,7 @@ const server = http.createServer(async (req, res) => {
         room.lastBuzz = null;
         engine.touchRoom(room);
         broadcastRoomUpdate(room, 'state');
-        sendJson(res, 200, { ok: true });
+        sendJson(res, 200, { ok: true, snapshot: projectRoomForRole(room, callerRole) });
         return;
       }
 
@@ -872,7 +880,7 @@ const server = http.createServer(async (req, res) => {
         room.locked = Boolean(body.locked);
         engine.touchRoom(room);
         broadcastRoomUpdate(room, 'state');
-        sendJson(res, 200, { ok: true, locked: room.locked });
+        sendJson(res, 200, { ok: true, locked: room.locked, snapshot: projectRoomForRole(room, callerRole) });
         return;
       }
 
@@ -887,7 +895,7 @@ const server = http.createServer(async (req, res) => {
         target.connected = false;
         engine.touchRoom(room);
         broadcastRoomUpdate(room, 'state');
-        sendJson(res, 200, { ok: true });
+        sendJson(res, 200, { ok: true, snapshot: projectRoomForRole(room, callerRole) });
         return;
       }
 
@@ -985,17 +993,23 @@ const server = http.createServer(async (req, res) => {
   }
 
   sendJson(res, 405, { error: 'Method not allowed.' });
-});
+}
 
-process.on('SIGINT', () => {
-  saveRoomsNow(rooms);
-  process.exit(0);
-});
-process.on('SIGTERM', () => {
-  saveRoomsNow(rooms);
-  process.exit(0);
-});
+const server = http.createServer(handleRequest);
 
-server.listen(PORT, HOST, () => {
-  console.log(`🎄 CHRISTMAS FEUD — Ultimate Game Show server running at http://${HOST}:${PORT}`);
-});
+if (require.main === module) {
+  process.on('SIGINT', () => {
+    saveRoomsNow(rooms);
+    process.exit(0);
+  });
+  process.on('SIGTERM', () => {
+    saveRoomsNow(rooms);
+    process.exit(0);
+  });
+
+  server.listen(PORT, HOST, () => {
+    console.log(`🎄 CHRISTMAS FEUD — Ultimate Game Show server running at http://${HOST}:${PORT}`);
+  });
+}
+
+module.exports = { handleRequest, server };

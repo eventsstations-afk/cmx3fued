@@ -1,0 +1,14 @@
+{
+  "installCommand": "npm --prefix react-app install",
+  "buildCommand": "npm run build",
+  "outputDirectory": "react-app/dist",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "server/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/((?!assets/|api/).*)", "destination": "/index.html" }
+  ]
+}

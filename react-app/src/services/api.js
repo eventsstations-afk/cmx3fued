@@ -8,6 +8,7 @@ export class FeudApiClient {
   constructor() {
     this.session = this.loadSession();
     this.eventSource = null;
+    this.pollTimer = null;
     this.onStateCallback = null;
     this.onConnectionCallback = null;
     this.onKickedCallback = null;
@@ -56,6 +57,11 @@ export class FeudApiClient {
       const err = new Error(data.error || `Request failed (${res.status})`);
       err.status = res.status;
       throw err;
+    }
+    if (method !== 'GET' && data && data.snapshot && this.onStateCallback) {
+      try {
+        this.onStateCallback(data.snapshot);
+      } catch (_) {}
     }
     return data;
   }
@@ -142,6 +148,10 @@ export class FeudApiClient {
     this.eventSource = es;
 
     es.onopen = () => {
+      if (this.pollTimer) {
+        clearInterval(this.pollTimer);
+        this.pollTimer = null;
+      }
       if (this.onConnectionCallback) this.onConnectionCallback('connected');
     };
     es.addEventListener('state', (ev) => {
@@ -156,10 +166,23 @@ export class FeudApiClient {
     });
     es.onerror = () => {
       if (this.onConnectionCallback) this.onConnectionCallback('reconnecting');
+      if (!this.pollTimer && this.session?.roomId) {
+        this.pollTimer = setInterval(() => {
+          this.fetchState()
+            .then((snap) => {
+              if (this.onStateCallback) this.onStateCallback(snap);
+            })
+            .catch(() => {});
+        }, 2500);
+      }
     };
   }
 
   disconnectStream() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
     if (this.eventSource) {
       this.eventSource.close();
       this.eventSource = null;

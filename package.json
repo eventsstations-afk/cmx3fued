@@ -6,11 +6,11 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "npm --prefix react-app run dev",
-    "build": "npm --prefix react-app run build",
+    "build": "npm --prefix react-app install --no-audit --no-fund && npm --prefix react-app run build",
     "test": "node tests/qa-suite.js"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": "20.x"
   },
   "license": "MIT"
 }
