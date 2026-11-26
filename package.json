@@ -5,11 +5,9 @@
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
-    "start:react": "node -e \"process.env.USE_REACT_BUILD='true'; require('./server/server.js')\"",
-    "dev:react": "npm --prefix react-app run dev",
-    "build:react": "npm --prefix react-app run build",
-    "test": "node tests/qa-suite.js",
-    "build:html": "node scripts/build-single-html.js"
+    "dev": "npm --prefix react-app run dev",
+    "build": "npm --prefix react-app run build",
+    "test": "node tests/qa-suite.js"
   },
   "engines": {
     "node": ">=18.0.0"
