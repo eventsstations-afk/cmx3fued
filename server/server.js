@@ -29,7 +29,10 @@ const { generateStandardAnswerKeyPdf, generateFastMoneyAnswerKeyPdf } = require(
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+const USE_REACT_BUILD = process.env.USE_REACT_BUILD === 'true';
+const PUBLIC_DIR = USE_REACT_BUILD
+  ? path.resolve(__dirname, '..', 'react-app', 'dist')
+  : path.resolve(__dirname, '..', 'public');
 const ROOM_TTL_MS = 48 * 60 * 60 * 1000;
 
 const MIME_TYPES = {
@@ -156,7 +159,7 @@ function serveStaticFile(req, res, pathname) {
 
     const ext = path.extname(resolved).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const cacheHeader = ext === '.js' && cleanPath.includes('/vendor/')
+    const cacheHeader = (ext === '.js' && cleanPath.includes('/vendor/')) || cleanPath.startsWith('/assets/')
       ? 'public, max-age=86400'
       : 'no-cache';
 
