@@ -1,0 +1,16 @@
+{
+  "name": "christmas-feud-ultimate-game-show",
+  "version": "2.0.0",
+  "description": "CHRISTMAS FEUD – The Ultimate Christmas Game Show. Online multiplayer 3D game show with 70/100/150 all-Christmas rounds across 15 categories, private manual-scoring Fast Money, 4-role RBAC, and Administrator-only Answer-Key PDF exports.",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "npm --prefix react-app run dev",
+    "build": "npm --prefix react-app run build",
+    "test": "node tests/qa-suite.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}
